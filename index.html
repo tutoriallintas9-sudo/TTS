@@ -1,51 +1,632 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SuaraNusantara - AI Text to Speech & SRT Reader</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Studio Dialog – SRT ke Suara</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background: linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%); color:#f8fafc; min-height:100vh; }
-    .glass-card { background:rgba(30,41,59,.75); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.1); }
+    :root {
+      --bg: #0e0f1f;
+      --panel: #171933;
+      --panel2: #1e2142;
+      --line: #2d3156;
+      --text: #ece9f8;
+      --muted: #9b98ba;
+      --accent: #ffb454;
+      --accent-ink: #2a1a00;
+      --rec: #ff5d6c;
+      --glow1: rgba(122, 92, 255, .22);
+      --glow2: rgba(52, 214, 196, .14);
+      --s0: #ff7f9a; --s1: #4fd6c8; --s2: #ffc15a;
+      --s3: #a58bff; --s4: #7cc4ff; --s5: #9be564;
+      --font-head: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+      --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    html[data-theme="light"] {
+      --bg: #f2f0fb;
+      --panel: #ffffff;
+      --panel2: #ece9f8;
+      --line: #d8d3ee;
+      --text: #1d1b36;
+      --muted: #6b6889;
+      --accent: #e8890c;
+      --accent-ink: #ffffff;
+      --glow1: rgba(122, 92, 255, .14);
+      --glow2: rgba(52, 214, 196, .12);
+    }
+    html[data-theme="dark"] { color-scheme: dark; }
+    html[data-theme="light"] { color-scheme: light; }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    body::before {
+      content: "";
+      position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(60vw 50vh at 8% -5%, var(--glow1), transparent 70%),
+        radial-gradient(55vw 55vh at 105% 105%, var(--glow2), transparent 70%);
+    }
+
+    .app { max-width: 1200px; margin: 0 auto; padding: 28px 20px 130px; }
+
+    /* ===== Header ===== */
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .lampu {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--line);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--line) 40%, transparent);
+      transition: background .3s, box-shadow .3s;
+    }
+    body.siaran .lampu {
+      background: var(--rec);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--rec) 30%, transparent), 0 0 18px var(--rec);
+      animation: napas 1.6s ease-in-out infinite;
+    }
+    h1 {
+      font-family: var(--font-head);
+      font-weight: 700;
+      font-size: clamp(1.7rem, 3.4vw, 2.5rem);
+      letter-spacing: -.02em;
+      line-height: 1.1;
+      margin: 0;
+    }
+    .sub { margin: 4px 0 0; color: var(--muted); }
+    h2 { font-family: var(--font-head); font-size: 1.15rem; font-weight: 600; margin: 0 0 12px; }
+
+    /* ===== Layout ===== */
+    .grid { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .kol { display: grid; gap: 18px; }
+    .kartu {
+      background: color-mix(in srgb, var(--panel) 88%, transparent);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* ===== Form ===== */
+    textarea {
+      width: 100%;
+      min-height: 190px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+    }
+    select {
+      width: 100%;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font: inherit;
+      font-size: .92rem;
+    }
+    button {
+      font: inherit; font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel2);
+      color: var(--text);
+      padding: 9px 16px;
+      cursor: pointer;
+      transition: transform .12s, border-color .15s, background .15s;
+    }
+    button:hover { border-color: var(--muted); }
+    button:active { transform: translateY(1px); }
+    button.utama { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    button.utama:hover { filter: brightness(1.07); }
+    button.rekam::before {
+      content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--rec); margin-right: 8px;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .catatan { color: var(--muted); font-size: .86rem; margin: 8px 0 0; }
+
+    /* ===== Kartu pembicara ===== */
+    .spk {
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--c);
+      border-radius: 12px;
+      padding: 12px;
+      background: color-mix(in srgb, var(--c) 7%, var(--panel));
+    }
+    .spk + .spk { margin-top: 10px; }
+    .spk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-weight: 600; }
+    .avatar {
+      flex: none;
+      width: 30px; height: 30px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: var(--c);
+      color: #1a1020;
+      font-family: var(--font-head); font-weight: 700; font-size: .95rem;
+    }
+    .spk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .spk-grid label { display: grid; gap: 3px; font-size: .78rem; color: var(--muted); }
+    .spk-grid .penuh { grid-column: 1 / -1; }
+
+    /* ===== Naskah (percakapan) ===== */
+    .naskah-kepala { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    #info { color: var(--muted); font-size: .9rem; }
+    #daftar { display: grid; gap: 14px; margin-top: 8px; }
+    .kosong { color: var(--muted); padding: 40px 0; text-align: center; }
+
+    .cue { display: flex; gap: 10px; align-items: flex-end; max-width: 88%; --c: var(--s0); }
+    .cue.kanan { margin-left: auto; flex-direction: row-reverse; }
+    .bubble {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line));
+      background: color-mix(in srgb, var(--c) 10%, var(--panel));
+      border-radius: 16px 16px 16px 4px;
+      padding: 10px 14px 12px;
+      transition: box-shadow .25s, border-color .25s, transform .25s;
+    }
+    .cue.kanan .bubble { border-radius: 16px 16px 4px 16px; }
+    .cue.aktif .bubble {
+      border-color: var(--c);
+      box-shadow: 0 0 0 1px var(--c), 0 0 28px color-mix(in srgb, var(--c) 40%, transparent);
+      transform: scale(1.012);
+    }
+    .bubble-atas { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .bubble-atas select {
+      width: auto;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--c);
+      font-weight: 600;
+      padding: 2px 4px;
+      border-radius: 6px;
+    }
+    .bubble-atas select:hover { border-color: var(--line); }
+    .bubble-atas small { color: var(--muted); font-size: .76rem; margin-left: auto; white-space: nowrap; }
+    .bubble p { margin: 0; font-size: 1.02rem; line-height: 1.55; }
+
+    .eq { display: none; gap: 2px; align-items: flex-end; height: 14px; }
+    .cue.aktif .eq { display: flex; }
+    .eq i { width: 3px; background: var(--c); border-radius: 2px; height: 30%; animation: eq .9s ease-in-out infinite; }
+    .eq i:nth-child(2) { animation-delay: .15s; }
+    .eq i:nth-child(3) { animation-delay: .3s; }
+    .eq i:nth-child(4) { animation-delay: .45s; }
+
+    /* ===== Hasil rekaman ===== */
+    #hasil audio { width: 100%; margin-bottom: 10px; }
+    #unduh {
+      display: inline-block;
+      background: var(--accent); color: var(--accent-ink);
+      padding: 8px 16px; border-radius: 10px;
+      font-weight: 600; text-decoration: none;
+    }
+
+    /* ===== Bilah kontrol ===== */
+    .bilah {
+      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+      width: min(920px, calc(100% - 24px));
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+      padding: 12px 14px;
+      background: color-mix(in srgb, var(--panel) 82%, transparent);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+      z-index: 10;
+    }
+    .tombol-grup { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ikuti { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; cursor: pointer; user-select: none; }
+    .ikuti input { accent-color: var(--accent); width: 16px; height: 16px; }
+    #status { flex: 1 1 200px; min-width: 0; color: var(--text); font-size: .9rem; text-align: right; }
+
+    .tema { padding: 7px 12px; font-size: .88rem; }
+
+    @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+    @keyframes napas { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) {
+      .eq i, body.siaran .lampu { animation: none; }
+      .cue.aktif .bubble { transform: none; }
+    }
+
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .cue { max-width: 100%; }
+      #status { text-align: left; flex-basis: 100%; }
+    }
   </style>
 </head>
-<body class="p-4 md:p-8 flex items-center justify-center">
-  <main class="max-w-4xl w-full glass-card rounded-3xl shadow-2xl overflow-hidden">
-    <header class="bg-gradient-to-r from-indigo-600 to-violet-600 p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-      <div><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center text-xl"><i class="fa-solid fa-waveform-lines"></i></div><h1 class="text-2xl md:text-3xl font-bold">SuaraNusantara TTS</h1></div><p class="text-indigo-100 text-sm mt-1">Ubah teks panjang & subtitle SRT menjadi narasi suara natural + Unduh MP3</p></div>
-      <span class="px-3 py-1.5 bg-white/15 rounded-full text-xs font-medium"><span class="text-emerald-300">●</span> Unlimited Karakter</span>
-    </header>
-    <section class="p-6 md:p-8 space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div><label class="block text-xs font-semibold uppercase text-slate-400 mb-2">🌐 Bahasa</label><select id="languageSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"><option value="id-ID" selected>🇮🇩 Bahasa Indonesia</option><option value="en-US">🇺🇸 English (US)</option><option value="en-GB">🇬🇧 English (UK)</option><option value="jv-ID">🇮🇩 Bahasa Jawa</option><option value="su-ID">🇮🇩 Bahasa Sunda</option></select></div>
-        <div><label class="block text-xs font-semibold uppercase text-slate-400 mb-2">Jenis Kelamin</label><div class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl border border-slate-700"><button type="button" id="btnWanita" class="py-2 rounded-lg text-sm font-medium">♀ Wanita</button><button type="button" id="btnPria" class="py-2 rounded-lg text-sm font-medium">♂ Pria</button></div></div>
-        <div><label class="block text-xs font-semibold uppercase text-slate-400 mb-2">Karakter Suara</label><select id="characterSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"></select></div>
-        <div><label class="block text-xs font-semibold uppercase text-slate-400 mb-2">Emosi / Vibe</label><select id="emotionSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"><option value="normal">😐 Normal (Natural)</option><option value="ceria">😄 Ceria & Antusias</option><option value="sedih">😢 Sedih & Lembut</option><option value="puitis">✨ Puitis & Mendalam</option><option value="tegas">🎙️ Tegas</option></select></div>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span class="lampu" aria-hidden="true"></span>
+        <div>
+          <h1>Studio Dialog</h1>
+          <p class="sub">Ubah naskah SRT menjadi percakapan bersuara.</p>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-xl border border-slate-700"><label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" id="parseSrtCheckbox" checked class="accent-indigo-500"> Mode Subtitle / SRT (abaikan nomor & timestamp)</label><button type="button" id="sampleButton" class="text-xs text-indigo-300 underline">Muat Contoh Teks QGIS</button></div>
-      <div><div class="flex justify-between items-center mb-2"><label for="narrationInput" class="text-sm font-semibold">Teks Narasi / Naskah Subtitle</label><div class="text-xs text-slate-400"><span id="charCount">0 Karakter</span> • <span id="lineCount">0 Baris Dialog</span></div></div><textarea id="narrationInput" rows="10" placeholder="Ketik atau tempel naskah panjang atau format subtitle (SRT) di sini..." class="w-full bg-slate-900 border border-slate-700 rounded-2xl p-4 text-sm leading-relaxed resize-y"></textarea></div>
-      <div id="statusBox" class="hidden bg-slate-900 border border-indigo-500/30 rounded-xl p-4"><div class="flex justify-between text-xs mb-2"><span id="statusText">Memproses audio...</span><span id="progressPercent">0%</span></div><div class="w-full bg-slate-800 rounded-full h-2"><div id="progressBar" class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-2 rounded-full" style="width:0%"></div></div></div>
-      <div id="audioResultBox" class="hidden bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4"><p class="text-xs text-emerald-400 mb-2">Audio MP3 siap diputar & diunduh</p><audio id="audioPlayer" controls class="w-full"></audio><a id="downloadMp3Btn" href="#" download="narasi-suara.mp3" class="inline-block mt-3 px-5 py-3 bg-emerald-600 rounded-xl text-sm">⬇ Simpan MP3</a></div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3"><button type="button" id="btnSpeakPreview" class="py-3 px-4 bg-slate-800 border border-slate-600 rounded-xl text-sm">▶ Putar Langsung (Preview)</button><button type="button" id="btnStop" class="py-3 px-4 bg-rose-950 border border-rose-800 rounded-xl text-sm">■ Hentikan Suara</button><button type="button" id="btnGenerateMp3" class="py-3 px-4 bg-indigo-600 rounded-xl text-sm">Proses & Unduh MP3</button></div>
-    </section>
-  </main>
-<script>
-'use strict';
-const voiceCharacters={wanita:[{id:'gadis_lembut',name:'Gadis (Lembut & Ramah)',pitch:1.12,rate:.98},{id:'siti_berita',name:'Siti (Presenter / Tegas)',pitch:1.05,rate:1.05},{id:'rina_narator',name:'Rina (Narator Dokumenter)',pitch:.96,rate:.92},{id:'tari_ceria',name:'Tari (Muda & Enerjik)',pitch:1.22,rate:1.1}],pria:[{id:'ardi_wibawa',name:'Ardi (Berwibawa & Berat)',pitch:.82,rate:.95},{id:'dimas_santai',name:'Dimas (Santai & Muda)',pitch:.95,rate:1.03},{id:'budi_edukator',name:'Pak Budi (Edukator / Tutorial)',pitch:.88,rate:.96},{id:'reza_puitis',name:'Reza (Hangat & Mendalam)',pitch:.8,rate:.88}]};
-const emotions={normal:{pitch:1,rate:1,pause:350},ceria:{pitch:1.12,rate:1.12,pause:250},sedih:{pitch:.88,rate:.82,pause:650},puitis:{pitch:.92,rate:.8,pause:800},tegas:{pitch:.98,rate:1.06,pause:300}};
-const $=id=>document.getElementById(id);let currentGender='wanita',voices=[];
-function loadVoices(){voices=window.speechSynthesis?window.speechSynthesis.getVoices():[];}
-function setGender(gender){currentGender=gender; $('btnWanita').className='py-2 rounded-lg text-sm font-medium '+(gender==='wanita'?'bg-indigo-600 text-white':'text-slate-400');$('btnPria').className='py-2 rounded-lg text-sm font-medium '+(gender==='pria'?'bg-indigo-600 text-white':'text-slate-400');const select=$('characterSelect');select.replaceChildren();voiceCharacters[gender].forEach(c=>{const option=document.createElement('option');option.value=c.id;option.textContent=c.name;select.appendChild(option);});}
-function extractDialogLines(text){const lines=text.split(/\r?\n/);if(!$('parseSrtCheckbox').checked)return lines.map(x=>x.trim()).filter(Boolean);return lines.map(x=>x.trim()).filter(x=>x&&!/^\d+$/.test(x)&&!/^\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}$/.test(x));}
-function updateStats(){const text=$('narrationInput').value;$('charCount').textContent=`${text.length.toLocaleString('id-ID')} Karakter`;$('lineCount').textContent=`${extractDialogLines(text).length} Baris Dialog`;}
-function stopAudio(){if(window.speechSynthesis)window.speechSynthesis.cancel();$('audioPlayer').pause();$('audioPlayer').currentTime=0;}
-function playLivePreview(){stopAudio();const lines=extractDialogLines($('narrationInput').value);if(!lines.length){alert('Silakan masukkan teks narasi terlebih dahulu!');return;}if(!window.speechSynthesis){alert('Browser ini tidak mendukung fitur suara.');return;}const config=voiceCharacters[currentGender].find(c=>c.id===$('characterSelect').value);const emo=emotions[$('emotionSelect').value];const lang=$('languageSelect').value;const voice=voices.find(v=>v.lang.toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));let i=0;function next(){if(i>=lines.length)return;const u=new SpeechSynthesisUtterance(lines[i++]);u.lang=lang;if(voice)u.voice=voice;u.pitch=Math.min(2,Math.max(.5,config.pitch*emo.pitch));u.rate=Math.min(2,Math.max(.5,config.rate*emo.rate));u.onend=()=>setTimeout(next,emo.pause);window.speechSynthesis.speak(u);}next();}
-async function generateAndDownloadMP3(){alert('Fitur MP3 memakai layanan TTS eksternal yang dapat dibatasi oleh browser/CORS. Untuk saat ini, gunakan Putar Langsung (Preview).');}
-function loadSampleSRT(){ $('narrationInput').value=`1\n00:00:00,000 --> 00:00:05,000\nHalo! Seberapa mudah masyarakat menjangkau Puskesmas di suatu wilayah?\n\n2\n00:00:05,000 --> 00:00:10,000\nNetwork Service Area menjawabnya berdasarkan jaringan jalan, bukan garis lurus.\n\n3\n00:00:10,000 --> 00:00:14,000\nKita akan memakai QGIS 3.44, perangkat lunak SIG yang open source,\n\n4\n00:00:14,000 --> 00:00:18,000\ndibantu plugin NETLYS untuk analisis jaringan jalan.\n\n5\n00:00:18,000 --> 00:00:22,000\nBuka menu Plugins, pilih Manage and Install Plugins, lalu cari netlys.\n\n6\n00:00:22,000 --> 00:00:27,000\nPilih NETLYS, lalu klik Install Plugin. Alatnya muncul di Processing Toolbox.\n\n7\n00:00:27,000 --> 00:00:32,000\nSiapkan dua data utama: jaringan jalan berupa garis dan fasilitas berupa titik.\n\n8\n00:00:32,000 --> 00:00:37,000\nPastikan layer jalan memakai sistem koordinat proyeksi bersatuan meter.\n\n9\n00:00:37,000 --> 00:00:41,000\nDi Processing Toolbox, buka kelompok NETLYS, lalu Service Area.\n\n10\n00:00:41,000 --> 00:00:46,000\nKlik dua kali Network Area untuk jarak atau waktu dengan banyak kelas.\n\n11\n00:00:46,000 --> 00:00:52,000\nPilih layer jalan dan fasilitas, gunakan jarak, lalu isi kelas 500, 1000, dan 1500 meter.\n\n12\n00:00:52,000 --> 00:00:58,000\nAgar jangkauan antar fasilitas bergabung, pilih metode Dissolve, kemudian klik Run.\n\n13\n00:00:58,000 --> 00:01:04,000\nPerhatikan: jangkauan merambat dari setiap fasilitas mengikuti ruas jalan.\n\n14\n00:01:04,000 --> 00:01:10,000\nRuas yang terjangkau dikelompokkan: 500, 1000, dan 1500 meter.\n\n15\n00:01:10,000 --> 00:01:16,000\nLalu terbentuk poligon di sekitar ruas tersebut. Merah paling dekat, hijau paling jauh.\n\n16\n00:01:16,000 --> 00:01:21,000\nDengan NETLYS, analisis Service Area menjadi lebih praktis dan informatif.\n\n17\n00:01:21,000 --> 00:01:26,000\nYuk, manfaatkan NETLYS untuk analisis spasial yang berdampak nyata!`;$('parseSrtCheckbox').checked=true;updateStats();}
-$('btnWanita').addEventListener('click',()=>setGender('wanita'));$('btnPria').addEventListener('click',()=>setGender('pria'));$('sampleButton').addEventListener('click',loadSampleSRT);$('narrationInput').addEventListener('input',updateStats);$('parseSrtCheckbox').addEventListener('change',updateStats);$('btnSpeakPreview').addEventListener('click',playLivePreview);$('btnStop').addEventListener('click',stopAudio);$('btnGenerateMp3').addEventListener('click',generateAndDownloadMP3);if(window.speechSynthesis){window.speechSynthesis.onvoiceschanged=loadVoices;loadVoices();}setGender('wanita');loadSampleSRT();
-</script>
+      <button class="tema" id="tema" type="button">Mode terang</button>
+    </header>
+
+    <div class="grid">
+      <div class="kol">
+        <section class="kartu">
+          <h2>Naskah SRT</h2>
+          <textarea id="srt" spellcheck="false" placeholder="Tempel teks SRT di sini. Awali tiap kalimat dengan nama pembicara, contoh: Rekan: Halo!">1
+00:00:00,000 --> 00:00:05,000
+Rekan 1: assalamualaikum warahmatullahi wabarakatuh
+
+2
+00:00:05,000 --> 00:00:10,000
+Rekan 2: Wa'alaikumussalam warahmatullahi wabarakatuh</textarea>
+
+          <p style="margin:12px 0 0"><button id="baca" class="utama" type="button">Baca SRT</button></p>
+        </section>
+
+        <section class="kartu">
+          <h2>Pembicara</h2>
+          <div id="pembicara"></div>
+          <p class="catatan">Pilih "Otomatis" atau suara tertentu dari daftar, termasuk suara Edge Natural atau suara dari ekstensi kalau terdeteksi. Nada dan kecepatan dari usia dan gaya tetap diterapkan.</p>
+        </section>
+
+        <section class="kartu" id="hasil" hidden>
+          <h2>Hasil rekaman</h2>
+          <audio id="pemutar" controls></audio>
+          <a id="unduh" download="dialog.webm">Unduh audio</a>
+        </section>
+      </div>
+
+      <section class="kartu">
+        <div class="naskah-kepala">
+          <h2>Percakapan</h2>
+          <span id="info"></span>
+        </div>
+        <div id="daftar"><p class="kosong">Tempel naskah SRT, lalu klik Baca SRT.</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="bilah" role="toolbar" aria-label="Kontrol pemutaran">
+    <div class="tombol-grup">
+      <button id="putar" class="utama" type="button">Putar semua</button>
+      <button id="stop" type="button">Stop</button>
+      <button id="rekam" class="rekam" type="button">Rekam &amp; Unduh</button>
+    </div>
+    <label class="ikuti"><input type="checkbox" id="ikutiWaktu"> Ikuti waktu SRT</label>
+    <div id="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const PRESET = [
+      { usia: 'dewasa', gender: 'wanita', gaya: 'normal' },
+      { usia: 'dewasa', gender: 'pria',   gaya: 'antusias' },
+      { usia: 'remaja', gender: 'wanita', gaya: 'kreator' },
+      { usia: 'anak',   gender: 'pria',   gaya: 'normal' }
+    ];
+
+    let suara = [];
+    let cues = [];
+    let names = [];
+
+    const $ = id => document.getElementById(id);
+    const status = t => { $('status').textContent = t; };
+    const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+    const tidur = ms => new Promise(r => setTimeout(r, ms));
+    const warna = i => `var(--s${i % 6})`;
+    const inisial = n => (n.trim()[0] || '?').toUpperCase();
+
+    // ===== Tema =====
+    $('tema').onclick = () => {
+      const root = document.documentElement;
+      const terang = root.dataset.theme === 'dark';
+      root.dataset.theme = terang ? 'light' : 'dark';
+      $('tema').textContent = terang ? 'Mode gelap' : 'Mode terang';
+    };
+
+    // ===== Suara =====
+    function isiDropdownSuara() {
+      const urut = [...suara].sort((a, b) =>
+        (b.lang.toLowerCase().startsWith('id') ? 1 : 0) - (a.lang.toLowerCase().startsWith('id') ? 1 : 0));
+      document.querySelectorAll('.suara-sel').forEach(sel => {
+        const lama = sel.value || 'auto';
+        sel.innerHTML = '<option value="auto">Otomatis</option>';
+        urut.forEach(v => {
+          const o = document.createElement('option');
+          o.value = v.voiceURI;
+          o.textContent = `${v.name} (${v.lang})`;
+          sel.appendChild(o);
+        });
+        sel.value = [...sel.options].some(o => o.value === lama) ? lama : 'auto';
+      });
+    }
+    function muat() { suara = speechSynthesis.getVoices(); isiDropdownSuara(); }
+    muat();
+    speechSynthesis.onvoiceschanged = muat;
+
+    const NAMA_WANITA = /gadis|damayanti|female|wanita|google/i;
+    const NAMA_PRIA = /ardi|male|pria|rizki/i;
+
+    function pilihSuaraOtomatis(gender) {
+      const id = suara.filter(v => v.lang.toLowerCase().startsWith('id'));
+      const pool = id.length ? id : suara;
+      const cocok = pool.find(v =>
+        gender === 'pria' ? NAMA_PRIA.test(v.name) && !/female/i.test(v.name)
+                          : NAMA_WANITA.test(v.name));
+      return cocok || pool[0];
+    }
+
+    function ambilSetelan(i) {
+      const usia = $('usia' + i).value;
+      const gender = $('gender' + i).value;
+      const gaya = $('gaya' + i).value;
+      const pilih = $('suara' + i).value;
+
+      const voice = pilih === 'auto'
+        ? pilihSuaraOtomatis(gender)
+        : suara.find(v => v.voiceURI === pilih);
+
+      let pitch = gender === 'pria' ? 0.8 : 1.1;
+      pitch += { anak: 0.5, remaja: 0.15, dewasa: 0 }[usia];
+      let rate = usia === 'anak' ? 1.05 : 1;
+      const g = {
+        normal:   { p: 0,     r: 0 },
+        antusias: { p: 0.1,   r: 0.15 },
+        elegan:   { p: -0.05, r: -0.15 },
+        kreator:  { p: 0.05,  r: 0.25 }
+      }[gaya];
+
+      return { voice, pitch: clamp(pitch + g.p, 0.1, 2), rate: clamp(rate + g.r, 0.5, 2) };
+    }
+
+    // ===== Parser SRT =====
+    // Label pembicara: 1-2 kata sebelum titik dua, contoh "Rekan:" atau "Pak Budi:"
+    const RE_LABEL = /^([\p{L}][\p{L}\d_.\-]*(?: [\p{L}\d_.\-]+)?)\s*:\s*(.+)$/u;
+
+    function parseSRT(teks) {
+      const hasil = teks.replace(/\r/g, '').trim().split(/\n\s*\n/).map(blok => {
+        const baris = blok.split('\n').filter(b => b.trim() !== '');
+        const iWaktu = baris.findIndex(b => b.includes('-->'));
+        if (iWaktu < 0) return null;
+        const m = baris[iWaktu].match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+        if (!m) return null;
+        const start = (+m[1] * 3600 + +m[2] * 60 + +m[3]) * 1000 + +m[4];
+        let text = baris.slice(iWaktu + 1).join(' ').trim();
+        let nama = null;
+        const l = text.match(RE_LABEL);
+        if (l) { nama = l[1].trim(); text = l[2].trim(); }
+        return { start, waktu: baris[iWaktu], text, nama };
+      }).filter(Boolean);
+
+      names = [];
+      hasil.forEach(c => { if (c.nama && !names.includes(c.nama)) names.push(c.nama); });
+
+      if (!names.length) {
+        names = ['Pembicara 1', 'Pembicara 2'];
+        hasil.forEach((c, i) => { c.p = i % 2; });
+      } else {
+        let terakhir = 0;
+        hasil.forEach(c => {
+          if (c.nama) terakhir = names.indexOf(c.nama);
+          c.p = terakhir;
+        });
+      }
+      return hasil;
+    }
+
+    // ===== Tampilan =====
+    const opsi = (arr, sel) => arr.map(([v, t]) =>
+      `<option value="${v}" ${v === sel ? 'selected' : ''}>${t}</option>`).join('');
+
+    function bangunPembicara() {
+      const wadah = $('pembicara');
+      wadah.innerHTML = '';
+      names.forEach((n, i) => {
+        const d = PRESET[i % PRESET.length];
+        const kartu = document.createElement('div');
+        kartu.className = 'spk';
+        kartu.style.setProperty('--c', warna(i));
+        kartu.innerHTML = `
+          <div class="spk-head"><span class="avatar"></span><span class="nm"></span></div>
+          <div class="spk-grid">
+            <label>Usia<select id="usia${i}">${opsi([['anak','Anak'],['remaja','Remaja'],['dewasa','Dewasa']], d.usia)}</select></label>
+            <label>Gender<select id="gender${i}">${opsi([['wanita','Wanita'],['pria','Pria']], d.gender)}</select></label>
+            <label>Gaya<select id="gaya${i}">${opsi([['normal','Normal'],['antusias','Antusias'],['elegan','Elegan'],['kreator','Konten kreator']], d.gaya)}</select></label>
+            <label class="penuh">Suara<select id="suara${i}" class="suara-sel"></select></label>
+          </div>`;
+        kartu.querySelector('.avatar').textContent = inisial(n);
+        kartu.querySelector('.nm').textContent = n;
+        wadah.appendChild(kartu);
+      });
+      isiDropdownSuara();
+    }
+
+    function tampilkanDaftar() {
+      const wadah = $('daftar');
+      wadah.innerHTML = '';
+      if (!cues.length) {
+        wadah.innerHTML = '<p class="kosong">Tempel naskah SRT, lalu klik Baca SRT.</p>';
+        return;
+      }
+      cues.forEach((c, i) => {
+        const row = document.createElement('div');
+        row.className = 'cue ' + (c.p % 2 ? 'kanan' : 'kiri');
+        row.id = 'cue' + i;
+        row.style.setProperty('--c', warna(c.p));
+
+        const av = document.createElement('div');
+        av.className = 'avatar';
+        av.style.background = warna(c.p);
+        av.textContent = inisial(names[c.p]);
+
+        const bub = document.createElement('div');
+        bub.className = 'bubble';
+
+        const atas = document.createElement('div');
+        atas.className = 'bubble-atas';
+
+        const sel = document.createElement('select');
+        sel.setAttribute('aria-label', 'Pembicara kalimat ' + (i + 1));
+        names.forEach((n, k) => {
+          const o = document.createElement('option');
+          o.value = k; o.textContent = n;
+          if (k === c.p) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.onchange = () => { cues[i].p = +sel.value; tampilkanDaftar(); };
+
+        const eq = document.createElement('div');
+        eq.className = 'eq';
+        eq.innerHTML = '<i></i><i></i><i></i><i></i>';
+
+        const small = document.createElement('small');
+        small.textContent = c.waktu;
+
+        atas.append(sel, eq, small);
+
+        const p = document.createElement('p');
+        p.textContent = c.text;
+
+        bub.append(atas, p);
+        row.append(av, bub);
+        wadah.appendChild(row);
+      });
+    }
+
+    $('baca').onclick = () => {
+      cues = parseSRT($('srt').value);
+      if (!cues.length) {
+        names = [];
+        $('pembicara').innerHTML = '';
+        tampilkanDaftar();
+        $('info').textContent = '';
+        status('SRT tidak terbaca. Periksa formatnya.');
+        return;
+      }
+      bangunPembicara();
+      tampilkanDaftar();
+      $('info').textContent = `${cues.length} kalimat, ${names.length} pembicara`;
+      status('Naskah siap diputar.');
+    };
+
+    // ===== Pemutaran =====
+    let berhenti = false;
+
+    function ucapkan(cue) {
+      return new Promise(resolve => {
+        const s = ambilSetelan(cue.p);
+        const u = new SpeechSynthesisUtterance(cue.text);
+        if (s.voice) { u.voice = s.voice; u.lang = s.voice.lang; } else { u.lang = 'id-ID'; }
+        u.pitch = s.pitch;
+        u.rate = s.rate;
+        u.onend = resolve;
+        u.onerror = resolve;
+        speechSynthesis.speak(u);
+      });
+    }
+
+    async function jalankan() {
+      speechSynthesis.cancel();
+      berhenti = false;
+      document.body.classList.add('siaran');
+      const ikuti = $('ikutiWaktu').checked;
+      const t0 = performance.now();
+
+      try {
+        for (let i = 0; i < cues.length; i++) {
+          if (berhenti) break;
+          if (ikuti) {
+            const tunggu = cues[i].start - (performance.now() - t0);
+            if (tunggu > 0) await tidur(tunggu);
+            if (berhenti) break;
+          }
+          document.querySelectorAll('.cue').forEach(e => e.classList.remove('aktif'));
+          const el = $('cue' + i);
+          el.classList.add('aktif');
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          await ucapkan(cues[i]);
+        }
+      } finally {
+        document.querySelectorAll('.cue').forEach(e => e.classList.remove('aktif'));
+        document.body.classList.remove('siaran');
+      }
+    }
+
+    $('putar').onclick = async () => {
+      if (!cues.length) return alert('Klik "Baca SRT" dulu.');
+      status('Memutar...');
+      await jalankan();
+      status(berhenti ? 'Dihentikan.' : 'Selesai.');
+    };
+
+    $('stop').onclick = () => {
+      berhenti = true;
+      speechSynthesis.cancel();
+    };
+
+    // ===== Rekam & Unduh (merekam audio tab lewat berbagi layar) =====
+    $('rekam').onclick = async () => {
+      if (!cues.length) return alert('Klik "Baca SRT" dulu.');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        return alert('Browser ini tidak mendukung perekaman audio tab. Gunakan Chrome atau Edge versi desktop.');
+      }
+
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: true,
+          preferCurrentTab: true,
+          selfBrowserSurface: 'include',
+          systemAudio: 'include'
+        });
+      } catch (e) {
+        status('Perekaman dibatalkan.');
+        return;
+      }
+
+      const audioTracks = stream.getAudioTracks();
+      if (!audioTracks.length) {
+        stream.getTracks().forEach(t => t.stop());
+        alert('Audio tidak ikut dibagikan. Ulangi, pilih tab ini, lalu centang "Bagikan audio tab".');
+        return;
+      }
+
+      const chunks = [];
+      const rec = new MediaRecorder(new MediaStream(audioTracks));
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      const selesai = new Promise(r => { rec.onstop = r; });
+
+      status('Merekam... jangan tutup atau pindah tab.');
+      rec.start();
+      await tidur(500);
+      await jalankan();
+      await tidur(800);
+      rec.stop();
+      await selesai;
+      stream.getTracks().forEach(t => t.stop());
+
+      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+      const url = URL.createObjectURL(blob);
+      $('pemutar').src = url;
+      $('unduh').href = url;
+      $('hasil').hidden = false;
+      status('Selesai. Putar dulu untuk memastikan suaranya terekam, lalu unduh.');
+    };
+
+    // Tampilkan pembicara awal dari contoh SRT
+    $('baca').click();
+  </script>
 </body>
 </html>
